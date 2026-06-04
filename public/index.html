@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Crimson+Pro:ital,wght@0,300;0,400;1,300;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --parchment: #F7F3EC;
+      --parchment-mid: #EDE7DA;
+      --parchment-dark: #E0D8C8;
+      --ink: #1C1612;
+      --ink-faint: #6B5F52;
+      --ink-ghost: #A89D8E;
+      --gold: #B8832A;
+      --gold-light: #D4A445;
+      --red: #A03030;
+      --sidebar-w: 300px;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'DM Sans', sans-serif;
+      background: var(--parchment);
+      color: var(--ink);
+      overflow: hidden;
+    }
+
+    /* grain texture */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.5;
+    }
+
+    #app {
+      display: flex;
+      height: 100vh;
+    }
+
+    /* ── SIDEBAR ── */
+    #sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--parchment-mid);
+      border-right: 1px solid var(--parchment-dark);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #sidebar-header {
+      padding: 28px 24px 20px;
+      border-bottom: 1px solid var(--parchment-dark);
+    }
+
+    #wordmark {
+      font-family: 'Playfair Display', serif;
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin-bottom: 18px;
+    }
+
+    #new-btn {
+      width: 100%;
+      padding: 10px 16px;
+      background: var(--ink);
+      color: var(--parchment);
+      border: none;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #new-btn:hover { background: #2E261F; }
+    #new-btn:active { transform: scale(0.98); }
+
+    #new-btn .plus {
+      font-size: 18px;
+      line-height: 1;
+      font-weight: 300;
+    }
+
+    #notes-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 0;
+    }
+
+    #notes-list::-webkit-scrollbar { width: 4px; }
+    #notes-list::-webkit-scrollbar-track { background: transparent; }
+    #notes-list::-webkit-scrollbar-thumb { background: var(--parchment-dark); border-radius: 2px; }
+
+    .note-item {
+      padding: 14px 24px;
+      cursor: pointer;
+      border-left: 2px solid transparent;
+      transition: background 0.12s, border-color 0.12s;
+      position: relative;
+    }
+
+    .note-item:hover { background: var(--parchment-dark); }
+
+    .note-item.active {
+      background: var(--parchment);
+      border-left-color: var(--gold);
+    }
+
+    .note-item-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+
+    .note-item-preview {
+      font-family: 'Crimson Pro', serif;
+      font-size: 13px;
+      color: var(--ink-ghost);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .note-item-date {
+      font-size: 10px;
+      color: var(--ink-ghost);
+      letter-spacing: 0.04em;
+      margin-top: 6px;
+    }
+
+    #empty-sidebar {
+      padding: 32px 24px;
+      text-align: center;
+      color: var(--ink-ghost);
+      font-family: 'Crimson Pro', serif;
+      font-size: 15px;
+      font-style: italic;
+      line-height: 1.6;
+    }
+
+    /* ── MAIN ── */
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #main-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 40px;
+      border-bottom: 1px solid var(--parchment-dark);
+      min-height: 68px;
+    }
+
+    #note-meta {
+      font-size: 11px;
+      color: var(--ink-ghost);
+      letter-spacing: 0.06em;
+      font-weight: 300;
+    }
+
+    #toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #save-status {
+      font-size: 11px;
+      color: var(--ink-ghost);
+      letter-spacing: 0.05em;
+      transition: opacity 0.3s;
+      opacity: 0;
+    }
+
+    #save-status.visible { opacity: 1; }
+
+    .toolbar-btn {
+      background: none;
+      border: 1px solid var(--parchment-dark);
+      color: var(--ink-faint);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 12px;
+      padding: 7px 14px;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      transition: all 0.15s;
+    }
+
+    .toolbar-btn:hover {
+      border-color: var(--ink-ghost);
+      color: var(--ink);
+    }
+
+    .toolbar-btn.danger:hover {
+      border-color: var(--red);
+      color: var(--red);
+      background: #A0303008;
+    }
+
+    #editor-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 40px 60px 60px;
+    }
+
+    #editor-area::-webkit-scrollbar { width: 6px; }
+    #editor-area::-webkit-scrollbar-track { background: transparent; }
+    #editor-area::-webkit-scrollbar-thumb { background: var(--parchment-dark); border-radius: 3px; }
+
+    #title-input {
+      font-family: 'Playfair Display', serif;
+      font-size: 32px;
+      font-weight: 400;
+      color: var(--ink);
+      background: none;
+      border: none;
+      outline: none;
+      width: 100%;
+      resize: none;
+      line-height: 1.25;
+      margin-bottom: 28px;
+      padding: 0;
+      overflow: hidden;
+      min-height: 40px;
+    }
+
+    #title-input::placeholder { color: var(--parchment-dark); }
+
+    .divider {
+      width: 40px;
+      height: 1px;
+      background: var(--gold);
+      margin-bottom: 28px;
+      flex-shrink: 0;
+    }
+
+    #body-input {
+      font-family: 'Crimson Pro', serif;
+      font-size: 18px;
+      font-weight: 300;
+      color: var(--ink);
+      background: none;
+      border: none;
+      outline: none;
+      width: 100%;
+      flex: 1;
+      resize: none;
+      line-height: 1.75;
+      padding: 0;
+      min-height: 300px;
+    }
+
+    #body-input::placeholder { color: var(--ink-ghost); font-style: italic; }
+
+    /* ── EMPTY STATE ── */
+    #empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 60px;
+    }
+
+    #empty-state.hidden { display: none; }
+    #editor-area.hidden { display: none; }
+
+    .empty-glyph {
+      font-family: 'Playfair Display', serif;
+      font-size: 56px;
+      color: var(--parchment-dark);
+      line-height: 1;
+      font-style: italic;
+    }
+
+    .empty-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px;
+      color: var(--ink-ghost);
+      font-style: italic;
+    }
+
+    .empty-hint {
+      font-size: 13px;
+      color: var(--ink-ghost);
+      letter-spacing: 0.04em;
+    }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .note-item { animation: fadeSlideIn 0.2s ease both; }
+
+    #editor-area { animation: fadeSlideIn 0.18s ease both; }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--ink);
+      color: var(--parchment);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      padding: 10px 18px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 100;
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div id="sidebar-header">
+      <div id="wordmark">Notes</div>
+      <button id="new-btn"><span class="plus">+</span> New note</button>
+    </div>
+    <div id="notes-list"></div>
+  </aside>
+
+  <main id="main">
+    <div id="main-toolbar">
+      <span id="note-meta"></span>
+      <div id="toolbar-actions">
+        <span id="save-status">Saved</span>
+        <button class="toolbar-btn danger" id="delete-btn" style="display:none">Delete</button>
+      </div>
+    </div>
+
+    <div id="empty-state">
+      <div class="empty-glyph">&para;</div>
+      <div class="empty-title">No note selected</div>
+      <div class="empty-hint">Choose a note from the sidebar or create a new one.</div>
+    </div>
+
+    <div id="editor-area" class="hidden">
+      <textarea id="title-input" placeholder="Untitled" rows="1" spellcheck="false"></textarea>
+      <div class="divider"></div>
+      <textarea id="body-input" placeholder="Begin writing…" spellcheck="false"></textarea>
+    </div>
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const api = {
+    list: () => fetch('/notes').then(r => r.json()),
+    get: id => fetch(`/notes/${id}`).then(r => r.json()),
+    create: data => fetch('/notes', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) }).then(r => r.json()),
+    update: (id, data) => fetch(`/notes/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) }).then(r => r.json()),
+    delete: id => fetch(`/notes/${id}`, { method: 'DELETE' }),
+  };
+
+  let notes = [];
+  let activeId = null;
+  let saveTimer = null;
+  let deleteConfirm = false;
+
+  const notesList = document.getElementById('notes-list');
+  const titleInput = document.getElementById('title-input');
+  const bodyInput = document.getElementById('body-input');
+  const editorArea = document.getElementById('editor-area');
+  const emptyState = document.getElementById('empty-state');
+  const noteMeta = document.getElementById('note-meta');
+  const saveStatus = document.getElementById('save-status');
+  const deleteBtn = document.getElementById('delete-btn');
+  const toast = document.getElementById('toast');
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2000);
+  }
+
+  function formatDate(iso) {
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function renderSidebar() {
+    notesList.innerHTML = '';
+    if (notes.length === 0) {
+      notesList.innerHTML = '<div id="empty-sidebar">Your notes will<br>appear here.</div>';
+      return;
+    }
+    notes.forEach((note, i) => {
+      const el = document.createElement('div');
+      el.className = 'note-item' + (note.id === activeId ? ' active' : '');
+      el.style.animationDelay = `${i * 30}ms`;
+      el.innerHTML = `
+        <div class="note-item-title">${escHtml(note.title || 'Untitled')}</div>
+        <div class="note-item-preview">${escHtml((note.body || '').slice(0, 60) || ' ')}</div>
+        <div class="note-item-date">${formatDate(note.updated_at)}</div>
+      `;
+      el.addEventListener('click', () => loadNote(note.id));
+      notesList.appendChild(el);
+    });
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  async function loadNotes() {
+    notes = await api.list();
+    renderSidebar();
+  }
+
+  async function loadNote(id) {
+    activeId = id;
+    deleteConfirm = false;
+    deleteBtn.textContent = 'Delete';
+    deleteBtn.style.display = '';
+    renderSidebar();
+
+    const note = notes.find(n => n.id === id) || await api.get(id);
+    titleInput.value = note.title || '';
+    bodyInput.value = note.body || '';
+    autoResizeTitle();
+    noteMeta.textContent = `Last edited ${formatDate(note.updated_at)}`;
+    editorArea.classList.remove('hidden');
+    emptyState.classList.add('hidden');
+    // re-trigger animation
+    editorArea.style.animation = 'none';
+    requestAnimationFrame(() => { editorArea.style.animation = ''; });
+    titleInput.focus();
+  }
+
+  function showEmpty() {
+    activeId = null;
+    deleteBtn.style.display = 'none';
+    editorArea.classList.add('hidden');
+    emptyState.classList.remove('hidden');
+    noteMeta.textContent = '';
+  }
+
+  function autoResizeTitle() {
+    titleInput.style.height = 'auto';
+    titleInput.style.height = titleInput.scrollHeight + 'px';
+  }
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveStatus.textContent = 'Saving…';
+    saveStatus.classList.add('visible');
+    saveTimer = setTimeout(async () => {
+      if (!activeId) return;
+      await api.update(activeId, { title: titleInput.value, body: bodyInput.value });
+      const idx = notes.findIndex(n => n.id === activeId);
+      if (idx !== -1) {
+        notes[idx].title = titleInput.value;
+        notes[idx].body = bodyInput.value;
+        notes[idx].updated_at = new Date().toISOString();
+        renderSidebar();
+      }
+      saveStatus.textContent = 'Saved';
+      setTimeout(() => saveStatus.classList.remove('visible'), 1800);
+    }, 1000);
+  }
+
+  document.getElementById('new-btn').addEventListener('click', async () => {
+    const note = await api.create({ title: 'Untitled', body: '' });
+    if (note.error) { showToast('Could not create note'); return; }
+    notes.unshift(note);
+    renderSidebar();
+    await loadNote(note.id);
+    titleInput.value = '';
+    autoResizeTitle();
+    titleInput.focus();
+  });
+
+  titleInput.addEventListener('input', () => { autoResizeTitle(); scheduleSave(); });
+  bodyInput.addEventListener('input', scheduleSave);
+
+  deleteBtn.addEventListener('click', async () => {
+    if (!deleteConfirm) {
+      deleteConfirm = true;
+      deleteBtn.textContent = 'Confirm?';
+      setTimeout(() => { deleteConfirm = false; deleteBtn.textContent = 'Delete'; }, 3000);
+      return;
+    }
+    await api.delete(activeId);
+    notes = notes.filter(n => n.id !== activeId);
+    showToast('Note deleted');
+    renderSidebar();
+    if (notes.length > 0) loadNote(notes[0].id);
+    else showEmpty();
+  });
+
+  (async () => {
+    await loadNotes();
+    if (notes.length > 0) loadNote(notes[0].id);
+  })();
+</script>
+</body>
+</html>
